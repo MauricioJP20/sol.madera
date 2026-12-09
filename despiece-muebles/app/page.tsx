@@ -6,10 +6,10 @@ type FurnitureType = "bajo-mesada" | "cajonera";
 type EdgeThickness = "" | "0.45" | "2";
 
 type PartEdges = {
-  cantoSup: EdgeThickness;
-  cantoInf: EdgeThickness;
-  cantoIzq: EdgeThickness;
-  cantoDer: EdgeThickness;
+  cantoLargo1: EdgeThickness;
+  cantoLargo2: EdgeThickness;
+  cantoAncho1: EdgeThickness;
+  cantoAncho2: EdgeThickness;
 };
 
 type Part = PartEdges & {
@@ -38,31 +38,59 @@ const templates: Record<
   },
 };
 
-const edgeLabels: {
-  key: keyof PartEdges;
-  label: string;
-  shortLabel: string;
-}[] = [
-  { key: "cantoSup", label: "Superior", shortLabel: "Sup" },
-  { key: "cantoInf", label: "Inferior", shortLabel: "Inf" },
-  { key: "cantoIzq", label: "Izquierda", shortLabel: "Izq" },
-  { key: "cantoDer", label: "Derecha", shortLabel: "Der" },
+const edgeLabels: { key: keyof PartEdges; label: string }[] = [
+  { key: "cantoLargo1", label: "Canto Largo 1" },
+  { key: "cantoLargo2", label: "Canto Largo 2" },
+  { key: "cantoAncho1", label: "Canto Ancho 1" },
+  { key: "cantoAncho2", label: "Canto Ancho 2" },
 ];
 
 function edgeSet(
   thickness: Exclude<EdgeThickness, "">,
-  ...sides: (keyof PartEdges)[]
+  ...edges: (keyof PartEdges)[]
 ): PartEdges {
   return {
-    cantoSup: sides.includes("cantoSup") ? thickness : "",
-    cantoInf: sides.includes("cantoInf") ? thickness : "",
-    cantoIzq: sides.includes("cantoIzq") ? thickness : "",
-    cantoDer: sides.includes("cantoDer") ? thickness : "",
+    cantoLargo1: edges.includes("cantoLargo1") ? thickness : "",
+    cantoLargo2: edges.includes("cantoLargo2") ? thickness : "",
+    cantoAncho1: edges.includes("cantoAncho1") ? thickness : "",
+    cantoAncho2: edges.includes("cantoAncho2") ? thickness : "",
   };
 }
 
 function formatMillimeters(value: number) {
   return `${Math.max(0, Math.round(value))} mm`;
+}
+
+function formatEdge(part: Part, edge: keyof PartEdges) {
+  const thickness = part[edge];
+  return thickness ? `${part.material} ${thickness.replace(".", ",")}` : "";
+}
+
+function saveCsv(
+  filename: string,
+  headers: string[],
+  rows: (string | number)[][],
+) {
+  const escapeCell = (value: string | number) => {
+    const text = String(value);
+    return /[;"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const csv = [headers, ...rows]
+    .map((row) => row.map(escapeCell).join(";"))
+    .join("\r\n") + "\r\n";
+  const bytes = new Uint8Array(csv.length);
+  for (let index = 0; index < csv.length; index += 1) {
+    bytes[index] = csv.charCodeAt(index) & 0xff;
+  }
+  const blob = new Blob([bytes], {
+    type: "text/csv;charset=windows-1252;",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 export default function Home() {
@@ -72,15 +100,25 @@ export default function Home() {
   const [width, setWidth] = useState(600);
   const [depth, setDepth] = useState(560);
   const [doors, setDoors] = useState(1);
+  const [modules, setModules] = useState(1);
   const dimensionsAreValid =
     Number.isFinite(width) &&
     width >= 250 &&
     Number.isFinite(depth) &&
-    depth >= 200;
+    depth >= 200 &&
+    Number.isInteger(modules) &&
+    modules >= 1 &&
+    (furniture !== "bajo-mesada" ||
+      (Number.isInteger(doors) && doors >= 1));
 
   const parts = useMemo<Part[]>(() => {
-    const sharedMaterial = material.trim() || "BLANCO";
-    const commonEdges = edgeSet("0.45", "cantoIzq", "cantoDer");
+    const frontMaterial = material.trim() || "BLANCO";
+    const carcassEdges = edgeSet(
+      "0.45",
+      "cantoLargo1",
+      "cantoAncho1",
+      "cantoAncho2",
+    );
 
     if (furniture === "bajo-mesada") {
       return [
@@ -89,9 +127,9 @@ export default function Home() {
           length: 780,
           width: depth,
           quantity: 2,
-          material: sharedMaterial,
-          grain,
-          ...commonEdges,
+          material: "BLANCO",
+          grain: "NO",
+          ...carcassEdges,
           note: "Altura fija",
         },
         {
@@ -99,9 +137,9 @@ export default function Home() {
           length: width - 36,
           width: depth,
           quantity: 1,
-          material: sharedMaterial,
-          grain,
-          ...edgeSet("0.45", "cantoIzq"),
+          material: "BLANCO",
+          grain: "NO",
+          ...edgeSet("0.45", "cantoLargo1"),
           note: "Ancho − 36",
         },
         {
@@ -109,18 +147,18 @@ export default function Home() {
           length: width - 36,
           width: 120,
           quantity: 2,
-          material: sharedMaterial,
-          grain,
-          ...edgeSet("0.45", "cantoIzq", "cantoDer"),
+          material: "BLANCO",
+          grain: "NO",
+          ...edgeSet("0.45", "cantoLargo1", "cantoLargo2"),
         },
         {
           reference: "ESTANTE",
           length: width - 38,
           width: depth - 10,
           quantity: 1,
-          material: sharedMaterial,
-          grain,
-          ...edgeSet("0.45", "cantoIzq"),
+          material: "BLANCO",
+          grain: "NO",
+          ...edgeSet("0.45", "cantoLargo1"),
           note: "Ancho − 38 · Profundidad − 10",
         },
         {
@@ -138,14 +176,14 @@ export default function Home() {
           length: 780 - 33,
           width: width / doors - 5,
           quantity: doors,
-          material: sharedMaterial,
+          material: frontMaterial,
           grain,
           ...edgeSet(
             "2",
-            "cantoSup",
-            "cantoInf",
-            "cantoIzq",
-            "cantoDer",
+            "cantoLargo1",
+            "cantoLargo2",
+            "cantoAncho1",
+            "cantoAncho2",
           ),
           note: "780 − 33 · (Ancho ÷ puertas) − 5",
         },
@@ -158,9 +196,9 @@ export default function Home() {
         length: 780,
         width: depth,
         quantity: 2,
-        material: sharedMaterial,
-        grain,
-        ...commonEdges,
+        material: "BLANCO",
+        grain: "NO",
+        ...carcassEdges,
         note: "Altura fija",
       },
       {
@@ -168,9 +206,9 @@ export default function Home() {
         length: width - 36,
         width: depth,
         quantity: 1,
-        material: sharedMaterial,
-        grain,
-        ...edgeSet("0.45", "cantoIzq"),
+        material: "BLANCO",
+        grain: "NO",
+        ...edgeSet("0.45", "cantoLargo1"),
         note: "Ancho − 36",
       },
       {
@@ -178,18 +216,18 @@ export default function Home() {
         length: width - 36,
         width: 120,
         quantity: 1,
-        material: sharedMaterial,
-        grain,
-        ...edgeSet("0.45", "cantoIzq", "cantoDer"),
+        material: "BLANCO",
+        grain: "NO",
+        ...edgeSet("0.45", "cantoLargo1", "cantoLargo2"),
       },
       {
         reference: "FALDÓN INFERIOR",
         length: width - 36,
         width: 70,
         quantity: 1,
-        material: sharedMaterial,
-        grain,
-        ...edgeSet("0.45", "cantoIzq", "cantoDer"),
+        material: "BLANCO",
+        grain: "NO",
+        ...edgeSet("0.45", "cantoLargo1", "cantoLargo2"),
       },
       {
         reference: "FONDO",
@@ -206,8 +244,8 @@ export default function Home() {
         length: width - 111,
         width: 492,
         quantity: 3,
-        material: sharedMaterial,
-        grain,
+        material: "BLANCO",
+        grain: "NO",
         ...edgeSet("0.45"),
         note: "Ancho − 111",
       },
@@ -216,9 +254,9 @@ export default function Home() {
         length: width - 123,
         width: 64,
         quantity: 1,
-        material: sharedMaterial,
-        grain,
-        ...edgeSet("0.45", "cantoIzq"),
+        material: "BLANCO",
+        grain: "NO",
+        ...edgeSet("0.45", "cantoLargo1"),
         note: "Ancho − 123",
       },
       {
@@ -226,9 +264,14 @@ export default function Home() {
         length: width - 123,
         width: 160,
         quantity: 2,
-        material: sharedMaterial,
-        grain,
-        ...edgeSet("0.45", "cantoIzq", "cantoSup", "cantoInf"),
+        material: "BLANCO",
+        grain: "NO",
+        ...edgeSet(
+          "0.45",
+          "cantoLargo1",
+          "cantoAncho1",
+          "cantoAncho2",
+        ),
         note: "Ancho − 123",
       },
       {
@@ -236,14 +279,14 @@ export default function Home() {
         length: 169,
         width: width - 5,
         quantity: 1,
-        material: sharedMaterial,
+        material: frontMaterial,
         grain,
         ...edgeSet(
           "2",
-          "cantoSup",
-          "cantoInf",
-          "cantoIzq",
-          "cantoDer",
+          "cantoLargo1",
+          "cantoLargo2",
+          "cantoAncho1",
+          "cantoAncho2",
         ),
         note: "169 · Ancho − 5",
       },
@@ -252,23 +295,53 @@ export default function Home() {
         length: 268,
         width: width - 5,
         quantity: 2,
-        material: sharedMaterial,
+        material: frontMaterial,
         grain,
         ...edgeSet(
           "2",
-          "cantoSup",
-          "cantoInf",
-          "cantoIzq",
-          "cantoDer",
+          "cantoLargo1",
+          "cantoLargo2",
+          "cantoAncho1",
+          "cantoAncho2",
         ),
         note: "268 · Ancho − 5",
       },
     ];
   }, [depth, doors, furniture, grain, material, width]);
 
-  const totalPieces = parts.reduce((total, part) => total + part.quantity, 0);
+  const totalPieces = parts.reduce(
+    (total, part) => total + part.quantity * modules,
+    0,
+  );
+  const totalArea = parts.reduce(
+    (total, part) =>
+      total + (part.length * part.width * part.quantity * modules) / 1_000_000,
+    0,
+  );
 
-  function downloadCsv() {
+  function downloadExcelCsv() {
+    const headers = [
+      "Referencia",
+      "Largo (mm)",
+      "Ancho (mm)",
+      "Cantidad",
+      "Material",
+      "Veta",
+      ...edgeLabels.map(({ label }) => label),
+    ];
+    const rows = parts.map((part) => [
+      part.reference,
+      Math.max(0, Math.round(part.length)),
+      Math.max(0, Math.round(part.width)),
+      part.quantity * modules,
+      part.material,
+      part.grain,
+      ...edgeLabels.map(({ key }) => formatEdge(part, key)),
+    ]);
+    saveCsv(`lista-corte-${furniture}.csv`, headers, rows);
+  }
+
+  function downloadOptiCutCsv() {
     const headers = [
       "Altura",
       "Ancho",
@@ -288,40 +361,31 @@ export default function Home() {
     ];
     const rows = parts.map((part) => {
       const csvMaterial = part.material.trim().toUpperCase();
+      const optiCutEdges = {
+        cantoSup: part.cantoLargo1,
+        cantoInf: part.cantoLargo2,
+        cantoIzq: part.cantoAncho1,
+        cantoDer: part.cantoAncho2,
+      };
       return [
         Math.max(0, Math.round(part.length)),
         Math.max(0, Math.round(part.width)),
-        part.quantity,
+        part.quantity * modules,
         csvMaterial,
         "",
         part.reference.toUpperCase(),
         part.grain === "SI" ? "1" : "",
-        part.cantoSup ? csvMaterial : "",
-        part.cantoSup,
-        part.cantoInf ? csvMaterial : "",
-        part.cantoInf,
-        part.cantoIzq ? csvMaterial : "",
-        part.cantoIzq,
-        part.cantoDer ? csvMaterial : "",
-        part.cantoDer,
+        optiCutEdges.cantoSup ? csvMaterial : "",
+        optiCutEdges.cantoSup,
+        optiCutEdges.cantoInf ? csvMaterial : "",
+        optiCutEdges.cantoInf,
+        optiCutEdges.cantoIzq ? csvMaterial : "",
+        optiCutEdges.cantoIzq,
+        optiCutEdges.cantoDer ? csvMaterial : "",
+        optiCutEdges.cantoDer,
       ];
     });
-    const csv = `${[headers, ...rows]
-      .map((row) => row.join(";"))
-      .join("\r\n")}\r\n`.replace(/^\uFEFF/, "");
-    const bytes = new Uint8Array(csv.length);
-    for (let index = 0; index < csv.length; index += 1) {
-      bytes[index] = csv.charCodeAt(index) & 0xff;
-    }
-    const blob = new Blob([bytes], {
-      type: "text/csv;charset=windows-1252;",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `opticut-${furniture}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveCsv(`opticut-${furniture}.csv`, headers, rows);
   }
 
   function printPdf() {
@@ -394,7 +458,7 @@ export default function Home() {
           </div>
           <div className="form-grid">
             <label className="field field-full">
-              <span>Material</span>
+              <span>Material de frentes / puertas</span>
               <input
                 onChange={(event) => setMaterial(event.target.value)}
                 value={material}
@@ -414,13 +478,31 @@ export default function Home() {
                 <span>Puertas</span>
                 <input
                   min="1"
-                  onChange={(event) => setDoors(Math.max(1, Number(event.target.value)))}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    setDoors(Number.isFinite(value) ? Math.max(1, Math.floor(value)) : 1);
+                  }}
                   type="number"
                   value={doors}
                 />
                 <small>VARIABLE 3</small>
               </label>
             )}
+            <label className="field">
+              <span>Módulos</span>
+              <input
+                min="1"
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  setModules(
+                    Number.isFinite(value) ? Math.max(1, Math.floor(value)) : 1,
+                  );
+                }}
+                type="number"
+                value={modules}
+              />
+              <small>LISTA DE CORTE</small>
+            </label>
             <label className="field">
               <span>Ancho total <em>mm</em></span>
               <input
@@ -439,7 +521,7 @@ export default function Home() {
                 type="number"
                 value={depth}
               />
-              <small>VARIABLE 6</small>
+              <small>VARIABLE 5 / 6</small>
             </label>
           </div>
           {!dimensionsAreValid && (
@@ -468,6 +550,7 @@ export default function Home() {
             <div className="summary">
               <span><b>{parts.length}</b> referencias</span>
               <span><b>{totalPieces}</b> piezas totales</span>
+              <span><b>{totalArea.toFixed(2)}</b> m²</span>
             </div>
           </div>
 
@@ -475,10 +558,18 @@ export default function Home() {
             <button
               className="export-button secondary"
               disabled={!dimensionsAreValid}
-              onClick={downloadCsv}
+              onClick={downloadExcelCsv}
               type="button"
             >
-              Descargar CSV
+              CSV lista de corte
+            </button>
+            <button
+              className="export-button secondary"
+              disabled={!dimensionsAreValid}
+              onClick={downloadOptiCutCsv}
+              type="button"
+            >
+              CSV OptiCut
             </button>
             <button className="export-button primary" onClick={printPdf} type="button">
               Imprimir / PDF
@@ -492,10 +583,12 @@ export default function Home() {
                   <th>Referencia</th>
                   <th>Largo</th>
                   <th>Ancho</th>
-                  <th>Cant.</th>
+                  <th>Cantidad</th>
                   <th>Material</th>
                   <th>Veta</th>
-                  <th>Cantos</th>
+                  {edgeLabels.map(({ key, label }) => (
+                    <th key={key}>{label}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -507,38 +600,23 @@ export default function Home() {
                     </td>
                     <td className="dimension">{formatMillimeters(part.length)}</td>
                     <td className="dimension">{formatMillimeters(part.width)}</td>
-                    <td><span className="quantity">{part.quantity}</span></td>
+                    <td><span className="quantity">{part.quantity * modules}</span></td>
                     <td><span className="material-chip">{part.material}</span></td>
                     <td><span className={`grain ${part.grain === "SI" ? "yes" : ""}`}>{part.grain}</span></td>
-                    <td>
-                      <div className="edges">
-                        {edgeLabels.map(({ key, label, shortLabel }) =>
-                          part[key] ? (
-                            <span
-                              aria-label={`${label}: ${part.material} ${part[key].replace(".", ",")} mm`}
-                              key={key}
-                              title={`${label}: ${part.material} ${part[key].replace(".", ",")} mm`}
-                            >
-                              {`${shortLabel} ${part[key].replace(".", ",")}`}
-                            </span>
-                          ) : null,
-                        )}
-                        {edgeLabels.every(({ key }) => !part[key]) && (
-                          <span className="none">—</span>
-                        )}
-                      </div>
-                    </td>
+                    {edgeLabels.map(({ key }) => (
+                      <td className="edge-cell" key={key}>
+                        {formatEdge(part, key) || "—"}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
-          <div className="legend">
-            <span><i className="legend-line" /> Canto 0,45 mm</span>
-            <span><i className="legend-line thick" /> Canto puerta 2 mm</span>
-            <span className="legend-note">Pasá el cursor sobre un canto para ver el detalle</span>
-          </div>
+          <p className="module-count-note">
+            Cantidades calculadas para {modules} módulo{modules === 1 ? "" : "s"}
+          </p>
 
           <div className="conversion-note">
             <div className="note-icon">i</div>

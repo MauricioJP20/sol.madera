@@ -1,6 +1,6 @@
 # Despiece de muebles
 
-Aplicación web para convertir las plantillas de **2026 PLANTILLAS MUEBLES.xlsx** en un despiece calculado. Permite elegir entre las plantillas de bajo mesada y cajonera, ingresar las variables del módulo y consultar las medidas, cantidades, materiales, vetas y cantos de cada pieza.
+Aplicación web para convertir las plantillas de **2026 PLANTILLAS MUEBLES.xlsx** en un despiece calculado. Permite elegir entre las plantillas de bajo mesada y cajonera, ingresar las variables y cantidad de módulos, y consultar las medidas, cantidades, materiales, vetas, cantos y superficie de cada despiece.
 
 ## Desarrollo
 
@@ -25,12 +25,20 @@ npm run lint
 - **Cajonera:** laterales, piso, faldón superior, faldón inferior, fondo,
   cajones y traseras de cajón.
 - Las medidas se expresan en milímetros.
-- El fondo se calcula con material `FIBRO`.
+- El casco se mantiene en `BLANCO`; la variable de material aplica a puertas y
+  frentes de cajón. La veta también aplica únicamente a esos frentes.
+- El fondo se calcula con material `FIBRO` y no lleva cantos.
 - Las puertas se dividen por la cantidad indicada y descuentan 5 mm.
+- Las cantidades y la superficie total se multiplican por la cantidad de
+  módulos seleccionada.
 
 ## Exportación
 
-- **Descargar CSV** genera `opticut-<mueble>.csv` delimitado por punto y coma,
+- **CSV lista de corte** genera `lista-corte-<mueble>.csv` delimitado por punto
+  y coma, con las 10 columnas de la hoja Lista de Corte: `Referencia`,
+  `Largo (mm)`, `Ancho (mm)`, `Cantidad`, `Material`, `Veta`, `Canto Largo 1`,
+  `Canto Largo 2`, `Canto Ancho 1` y `Canto Ancho 2`.
+- **CSV OptiCut** genera `opticut-<mueble>.csv` delimitado por punto y coma,
   listo para importar en OptiCut. El archivo contiene estas 15 columnas, en este
   orden: `Altura`, `Ancho`, `Cantidad`, `Material`, `Espesor`, `Referencia`,
   `Dirección de la Fibra`, `Material de la Cinta superior`,
