@@ -352,10 +352,7 @@ export default function Home() {
             Seleccioná una plantilla, completá las variables del Excel y
             obtené las medidas calculadas de cada pieza.
           </p>
-        </div>
-        <div className="hero-badge">
-          <span className="hero-badge-number">01</span>
-          <span>Elegí una plantilla<br />para comenzar</span>
+          
         </div>
       </section>
 
@@ -556,7 +553,7 @@ export default function Home() {
           </div>
         </section>
       </div>
-      <footer>Basado en <strong>2026 PLANTILLAS MUEBLES.xlsx</strong> · Medidas de referencia para fabricación</footer>
+      <footer>Desarrollado por alumnos de <strong>IES Tomas Alva Edison</strong></footer>
     </main>
   );
 }
